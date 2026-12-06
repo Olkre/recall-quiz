@@ -2,6 +2,8 @@
 
 A local-first quiz practice app. Questions live in a Markdown file, the browser app gives instant feedback, and each completed session becomes a Markdown report that an agent can read through MCP or from disk.
 
+[Try Recall in your browser](https://recall-quiz.oleksandr-kre.workers.dev).
+
 ## Run locally
 
 Install Node.js 22.12 or later, then run:
