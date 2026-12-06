@@ -1,0 +1,14 @@
+node_modules
+dist
+/dist-public/
+.env
+.env.*
+*.tsbuildinfo
+.DS_Store
+.wrangler
+.dev.vars*
+
+# Keep personal course question banks out of the public source repository.
+/circular-motion-concepts-6.md
+/physics-rotation-momentum-quiz.md
+/test2-*.md
