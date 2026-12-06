@@ -4,6 +4,7 @@ import { ArrowRight, ArrowUpRight, BookOpen, Check, CheckCircle2, ChevronDown, C
 import sampleMarkdown from '../quiz.example.md?raw'
 import { makeReport, parseQuiz, type Answer, type Quiz } from './quiz'
 import './style.css'
+import './confidence.css'
 import { McpSetup } from './McpSetup'
 
 type Report = { reportPath: string; markdown: string; score?: number; total?: number; percentage?: number }
@@ -12,6 +13,7 @@ type Status = { sourcePath: string | null; quizTitle: string | null; questionCou
 const publicMode = import.meta.env.MODE === 'public'
 const publicQuizKey = 'recall.public.quiz.v1'
 const publicReportKey = 'recall.public.report.v1'
+const confidenceLevels = [20, 40, 60, 80, 100]
 
 type Page = 'practice' | 'reports' | 'mcp-setup'
 
@@ -82,21 +84,21 @@ function App() {
   const currentTopic = question?.topic ?? 'Practice'
   const topics = useMemo(() => [...new Set(quiz?.questions.map(q => q.topic) ?? [])], [quiz])
 
-  async function choose(id: string) {
-    if (!question || feedback || saving) return
+  async function choose(id: string, confidence?: number) {
+    if (!question || selected || feedback || saving) return
     setSelected(id); setError('')
     try {
       if (publicMode) {
         const correctAnswer = question.answer
         if (!correctAnswer) throw new Error('This question is missing its answer key.')
         const correct = id === correctAnswer
-        const answer: Answer = { questionId: question.id, selected: id, correct, answeredAt: new Date().toISOString() }
+        const answer: Answer = { questionId: question.id, selected: id, correct, confidence, answeredAt: new Date().toISOString() }
         setAnswers(prev => [...prev.filter(item => item.questionId !== question.id), answer])
         setFeedback({ correct, answer: correctAnswer, explanation: question.explanation })
         return
       }
       const result = await api<{ correct: boolean; correctAnswer: string; explanation: string }>('/api/answer', { method: 'POST', body: JSON.stringify({ questionId: question.id, selected: id }) })
-      const answer: Answer = { questionId: question.id, selected: id, correct: result.correct, answeredAt: new Date().toISOString() }
+      const answer: Answer = { questionId: question.id, selected: id, correct: result.correct, confidence, answeredAt: new Date().toISOString() }
       setAnswers(prev => [...prev.filter(item => item.questionId !== question.id), answer])
       setFeedback({ correct: result.correct, answer: result.correctAnswer, explanation: result.explanation })
     } catch (e) { setSelected(null); setError(e instanceof Error ? e.message : 'Could not check answer.') }
@@ -183,16 +185,28 @@ function App() {
               <div className="quiz-meta"><span className="question-count">QUESTION <b>{String(step + 1).padStart(2, '0')}</b><i>/</i>{String(total).padStart(2, '0')}</span><span className="topic-tag">{currentTopic}</span></div>
               <div className="question-progress"><i style={{ width: `${progress}%` }} /></div>
               <h3 className="question-text">{question?.prompt}</h3>
-              <div className="choices-list">{question?.choices.map((choice, index) => {
+              <div className="choices-list">{question?.choices.map(choice => {
                 const isSelected = selected === choice.id
                 const correctChoice = feedback?.answer === choice.id
                 const state = feedback ? correctChoice ? 'correct' : isSelected ? 'wrong' : 'muted' : isSelected ? 'chosen' : ''
-                return <button key={choice.id} className={`choice ${state}`} onClick={() => choose(choice.id)} disabled={!!feedback || saving}>
-                  <span className="choice-key">{String.fromCharCode(65 + index)}</span><span className="choice-text">{choice.text}</span>
-                  {feedback && correctChoice && <span className="choice-status"><Check size={16} /></span>}{feedback && isSelected && !feedback.correct && <span className="choice-status"><X size={16} /></span>}
-                </button>
+                const confidence = isSelected ? answers.find(answer => answer.questionId === question.id)?.confidence : undefined
+                return <div key={choice.id} className="choice-row">
+                  <button className={`choice ${state}`} onClick={() => choose(choice.id)} disabled={!!feedback || saving} aria-disabled={!!selected || undefined}>
+                    <span className="choice-key">{choice.id}</span><span className="choice-text">{choice.text}</span>
+                    {confidence !== undefined && <span className="choice-confidence">{confidence}% confidence</span>}
+                    {feedback && correctChoice && <span className="choice-status"><Check size={16} /></span>}
+                    {feedback && isSelected && !feedback.correct && <span className="choice-status"><X size={16} /></span>}
+                  </button>
+                  {!feedback && <div className="confidence-picker" role="group" aria-label={`Confidence for answer ${choice.id}`}>
+                    {confidenceLevels.map(level => <button type="button" key={level}
+                      style={{ '--bar-height': `${4 + level / 8}px` } as React.CSSProperties}
+                      onClick={() => choose(choice.id, level)} aria-disabled={!!selected || undefined}
+                      aria-label={`Submit answer ${choice.id} with ${level}% confidence`}
+                    >{level}%</button>)}
+                  </div>}
+                </div>
               })}</div>
-              {feedback ? <div className={`feedback-card ${feedback.correct ? 'is-correct' : 'is-wrong'}`}><div className="feedback-title">{feedback.correct ? <CheckCircle2 size={17} /> : <XCircle size={17} />}<strong>{feedback.correct ? 'That’s right!' : 'Not quite — keep going.'}</strong><span>{feedback.correct ? '+1 point' : 'You’ll get the next one'}</span></div>{feedback.explanation && <p>{feedback.explanation}</p>}</div> : <div className="hint-row"><span><CircleHelp size={15} /> Choose one answer to see instant feedback</span><span><Clock3 size={14} /> No timer</span></div>}
+              {feedback ? <div className={`feedback-card ${feedback.correct ? 'is-correct' : 'is-wrong'}`}><div className="feedback-title">{feedback.correct ? <CheckCircle2 size={17} /> : <XCircle size={17} />}<strong>{feedback.correct ? 'That’s right!' : 'Not quite — keep going.'}</strong><span>{feedback.correct ? '+1 point' : 'You’ll get the next one'}</span></div>{feedback.explanation && <p>{feedback.explanation}</p>}</div> : <div className="hint-row"><span><CircleHelp size={15} /> Choose an answer or use a bar to submit with confidence</span><span><Clock3 size={14} /> No timer</span></div>}
               {error && <p className="error-inline">{error}</p>}
               {feedback && <div className="quiz-footer"><span className="answer-progress"><span className="answered-dot" /> {answers.length} answered this round</span><button className="primary-button next-button" onClick={next} disabled={saving}>{saving ? 'Saving report…' : step + 1 === total ? 'Finish round' : 'Next question'} <ArrowRight size={16} /></button></div>}
             </>}
@@ -226,10 +240,10 @@ function ReportView({ report, onPractice }: { report: Report; onPractice: () => 
   const sections = report.markdown.split(/^### /m).slice(1).map(section => {
     const [question, ...body] = section.split('\n')
     const field = (name: string) => body.find(line => line.startsWith(`- **${name}:**`))?.replace(`- **${name}:** `, '') ?? ''
-    return { question, topic: field('Topic'), yourAnswer: field('Your answer'), correctAnswer: field('Correct answer'), result: field('Result'), explanation: field('Explanation') }
+    return { question, topic: field('Topic'), yourAnswer: field('Your answer'), correctAnswer: field('Correct answer'), result: field('Result'), explanation: field('Explanation'), confidence: field('Confidence') }
   })
   const correct = sections.filter(s => s.result === 'Correct').length
-  return <div className="report-detail"><div className="report-overview"><div><span className="section-label">LATEST REPORT</span><h2>{title.replace('Practice report · ', '')}</h2><p>{completed} <span>·</span> {path.split('/').pop()}</p></div><div className="report-score"><strong>{score.match(/\((\d+%)/)?.[1] ?? `${correct}/${sections.length}`}</strong><span>ACCURACY</span></div></div><div className="report-list">{sections.map((section, index) => <article className="report-question" key={`${index}-${section.question}`}><div className="report-q-top"><span className="report-q-number">{String(index + 1).padStart(2, '0')}</span><span className={`result-pill ${section.result === 'Correct' ? 'pill-correct' : 'pill-review'}`}>{section.result === 'Correct' ? <Check size={12} /> : <RotateCcw size={12} />}{section.result}</span><span className="report-topic">{section.topic}</span></div><h3>{section.question}</h3><div className="report-answers"><span><small>YOUR ANSWER</small>{section.yourAnswer}</span>{section.result !== 'Correct' && <span><small>ANSWER</small>{section.correctAnswer}</span>}</div>{section.explanation && <p className="report-explanation">{section.explanation}</p>}</article>)}</div><div className="report-bottom"><span><FileText size={14} /> Saved as Markdown · ready for your agent</span><button className="primary-button" onClick={onPractice}>Practice another round <ArrowRight size={16} /></button></div></div>
+  return <div className="report-detail"><div className="report-overview"><div><span className="section-label">LATEST REPORT</span><h2>{title.replace('Practice report · ', '')}</h2><p>{completed} <span>·</span> {path.split('/').pop()}</p></div><div className="report-score"><strong>{score.match(/\((\d+%)/)?.[1] ?? `${correct}/${sections.length}`}</strong><span>ACCURACY</span></div></div><div className="report-list">{sections.map((section, index) => <article className="report-question" key={`${index}-${section.question}`}><div className="report-q-top"><span className="report-q-number">{String(index + 1).padStart(2, '0')}</span><span className={`result-pill ${section.result === 'Correct' ? 'pill-correct' : 'pill-review'}`}>{section.result === 'Correct' ? <Check size={12} /> : <RotateCcw size={12} />}{section.result}</span><span className="report-topic">{section.topic}</span></div><h3>{section.question}</h3><div className="report-answers"><span><small>YOUR ANSWER</small>{section.yourAnswer}</span>{section.confidence && <span><small>CONFIDENCE</small>{section.confidence}</span>}{section.result !== 'Correct' && <span><small>ANSWER</small>{section.correctAnswer}</span>}</div>{section.explanation && <p className="report-explanation">{section.explanation}</p>}</article>)}</div><div className="report-bottom"><span><FileText size={14} /> Saved as Markdown · ready for your agent</span><button className="primary-button" onClick={onPractice}>Practice another round <ArrowRight size={16} /></button></div></div>
 }
 
 createRoot(document.getElementById('root')!).render(<React.StrictMode><App /></React.StrictMode>)

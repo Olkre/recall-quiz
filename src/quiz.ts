@@ -1,7 +1,11 @@
 export type Choice = { id: string; text: string }
 export type Question = { id: string; prompt: string; topic: string; choices: Choice[]; answer: string; explanation: string }
 export type Quiz = { title: string; description: string; sourcePath: string; questions: Question[] }
-export type Answer = { questionId: string; selected: string; correct: boolean; answeredAt: string }
+export type Answer = { questionId: string; selected: string; correct: boolean; answeredAt: string; confidence?: number }
+
+export function confidenceReportLine(confidence?: number) {
+  return confidence === undefined ? '' : `\n- **Confidence:** ${confidence}%`
+}
 
 export function parseQuiz(markdown: string, sourcePath: string): Quiz {
   const lines = markdown.replace(/\r/g, '').split('\n')
@@ -32,7 +36,7 @@ export function makeReport(quiz: Quiz, answers: Answer[], startedAt: string) {
     const response = answers.find(answer => answer.questionId === question.id)
     const chosen = question.choices.find(choice => choice.id === response?.selected)
     const correct = question.choices.find(choice => choice.id === question.answer)
-    return `### ${question.prompt}\n\n- **Topic:** ${question.topic}\n- **Your answer:** ${chosen ? `${chosen.id}. ${chosen.text}` : 'Not answered'}\n- **Correct answer:** ${correct?.id}. ${correct?.text}\n- **Result:** ${response?.correct ? 'Correct' : 'Needs review'}${question.explanation ? `\n- **Explanation:** ${question.explanation}` : ''}`
+    return `### ${question.prompt}\n\n- **Topic:** ${question.topic}\n- **Your answer:** ${chosen ? `${chosen.id}. ${chosen.text}` : 'Not answered'}${confidenceReportLine(response?.confidence)}\n- **Correct answer:** ${correct?.id}. ${correct?.text}\n- **Result:** ${response?.correct ? 'Correct' : 'Needs review'}${question.explanation ? `\n- **Explanation:** ${question.explanation}` : ''}`
   }).join('\n\n')
   const markdown = `# Practice report · ${quiz.title}\n\n- **Completed:** ${when.toLocaleString('en-US', { dateStyle: 'long', timeStyle: 'short' })}\n- **Started:** ${startedAt}\n- **Score:** ${correctCount}/${quiz.questions.length} (${pct}%)\n- **Quiz source:** ${quiz.sourcePath}\n\n## Review by question\n\n${rows}\n`
   return { reportPath: 'This browser', markdown, score: correctCount, total: quiz.questions.length, percentage: pct }

@@ -2,11 +2,11 @@ import { readFile, mkdir, writeFile, readdir } from 'node:fs/promises'
 import path from 'node:path'
 import os from 'node:os'
 import { fileURLToPath } from 'node:url'
+import { confidenceReportLine, type Answer } from '../src/quiz.js'
 
 export type Choice = { id: string; text: string }
 export type Question = { id: string; prompt: string; topic: string; choices: Choice[]; answer: string; explanation: string }
 export type Quiz = { title: string; description: string; sourcePath: string; questions: Question[] }
-export type AttemptAnswer = { questionId: string; selected: string; correct: boolean; answeredAt: string }
 
 const dataDir = path.join(os.homedir(), '.quiz-practice')
 const configPath = path.join(dataDir, 'config.json')
@@ -57,7 +57,7 @@ export async function loadQuiz(): Promise<Quiz> {
 
 function slug(value: string) { return value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48) || 'practice' }
 
-export async function saveReport(input: { quiz: Quiz; answers: AttemptAnswer[]; startedAt: string; completedAt?: string }) {
+export async function saveReport(input: { quiz: Quiz; answers: Answer[]; startedAt: string; completedAt?: string }) {
   const { quiz, answers } = input
   await mkdir(reportsDir, { recursive: true })
   const completedAt = input.completedAt ?? new Date().toISOString()
@@ -69,7 +69,7 @@ export async function saveReport(input: { quiz: Quiz; answers: AttemptAnswer[]; 
     const response = answers.find(answer => answer.questionId === question.id)
     const chosen = question.choices.find(choice => choice.id === response?.selected)
     const correct = question.choices.find(choice => choice.id === question.answer)
-    return `### ${question.prompt}\n\n- **Topic:** ${question.topic}\n- **Your answer:** ${chosen ? `${chosen.id}. ${chosen.text}` : 'Not answered'}\n- **Correct answer:** ${correct?.id}. ${correct?.text}\n- **Result:** ${response?.correct ? 'Correct' : 'Needs review'}${question.explanation ? `\n- **Explanation:** ${question.explanation}` : ''}`
+    return `### ${question.prompt}\n\n- **Topic:** ${question.topic}\n- **Your answer:** ${chosen ? `${chosen.id}. ${chosen.text}` : 'Not answered'}${confidenceReportLine(response?.confidence)}\n- **Correct answer:** ${correct?.id}. ${correct?.text}\n- **Result:** ${response?.correct ? 'Correct' : 'Needs review'}${question.explanation ? `\n- **Explanation:** ${question.explanation}` : ''}`
   }).join('\n\n')
   const markdown = `# Practice report · ${quiz.title}\n\n- **Completed:** ${when.toLocaleString('en-US', { dateStyle: 'long', timeStyle: 'short' })}\n- **Score:** ${correctCount}/${quiz.questions.length} (${pct}%)\n- **Quiz source:** ${quiz.sourcePath}\n\n## Review by question\n\n${rows}\n`
   const reportPath = path.join(reportsDir, filename)

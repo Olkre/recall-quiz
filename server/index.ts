@@ -56,7 +56,11 @@ app.post('/api/report', async (req, res) => {
       if (!question) throw new Error('An answer referred to a question that is not in this quiz.')
       const selected = String(item.selected ?? '').toUpperCase()
       if (!question.choices.some(choice => choice.id === selected)) throw new Error('An answer did not match one of the choices.')
-      return { questionId: question.id, selected, correct: selected === question.answer, answeredAt: String(item.answeredAt ?? new Date().toISOString()) }
+      const confidence: unknown = item.confidence
+      if (confidence !== undefined && (typeof confidence !== 'number' || !Number.isInteger(confidence) || confidence < 0 || confidence > 100)) {
+        throw new Error('Confidence must be a whole percentage from 0 to 100.')
+      }
+      return { questionId: question.id, selected, correct: selected === question.answer, answeredAt: String(item.answeredAt ?? new Date().toISOString()), confidence }
     })
     const report = await saveReport({ quiz, answers, startedAt: String(req.body?.startedAt ?? new Date().toISOString()) })
     res.json({ reportPath: report.reportPath, score: report.score, total: report.total, percentage: report.percentage, markdown: report.markdown })
