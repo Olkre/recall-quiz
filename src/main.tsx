@@ -5,6 +5,7 @@ import sampleMarkdown from '../quiz.example.md?raw'
 import { makeReport, parseQuiz, type Answer, type Quiz } from './quiz'
 import './style.css'
 import './confidence.css'
+import './answer-success.css'
 import { McpSetup } from './McpSetup'
 
 type Report = { reportPath: string; markdown: string; score?: number; total?: number; percentage?: number }
@@ -206,7 +207,7 @@ function App() {
                   </div>}
                 </div>
               })}</div>
-              {feedback ? <div className={`feedback-card ${feedback.correct ? 'is-correct' : 'is-wrong'}`}><div className="feedback-title">{feedback.correct ? <CheckCircle2 size={17} /> : <XCircle size={17} />}<strong>{feedback.correct ? 'That’s right!' : 'Not quite — keep going.'}</strong><span>{feedback.correct ? '+1 point' : 'You’ll get the next one'}</span></div>{feedback.explanation && <p>{feedback.explanation}</p>}</div> : <div className="hint-row"><span><CircleHelp size={15} /> Choose an answer or use a bar to submit with confidence</span><span><Clock3 size={14} /> No timer</span></div>}
+              {feedback ? <div className={`feedback-card ${feedback.correct ? 'is-correct' : 'is-wrong'}`}><div className="feedback-title">{feedback.correct ? <AnswerSuccess /> : <XCircle size={17} />}<strong>{feedback.correct ? 'That’s right!' : 'Not quite — keep going.'}</strong><span>{feedback.correct ? '+1 point' : 'You’ll get the next one'}</span></div>{feedback.explanation && <p>{feedback.explanation}</p>}</div> : <div className="hint-row"><span><CircleHelp size={15} /> Choose an answer or use a bar to submit with confidence</span><span><Clock3 size={14} /> No timer</span></div>}
               {error && <p className="error-inline">{error}</p>}
               {feedback && <div className="quiz-footer"><span className="answer-progress"><span className="answered-dot" /> {answers.length} answered this round</span><button className="primary-button next-button" onClick={next} disabled={saving}>{saving ? 'Saving report…' : step + 1 === total ? 'Finish round' : 'Next question'} <ArrowRight size={16} /></button></div>}
             </>}
@@ -228,6 +229,15 @@ function App() {
       <form onSubmit={applySource}>{publicMode ? <><label htmlFor="public-quiz-file">Markdown quiz file</label><div className="path-input-wrap"><FolderOpen size={16} /><input id="public-quiz-file" type="file" accept=".md,text/markdown,text/plain" onChange={e => setPublicQuizFile(e.target.files?.[0] ?? null)} /></div><p className="form-help">Choose a <code>.md</code> file with one <code>###</code> heading per question. It stays on this device.</p></> : <><label htmlFor="source-path">Markdown file path</label><div className="path-input-wrap"><FolderOpen size={16} /><input id="source-path" value={sourcePath} onChange={e => setSourcePath(e.target.value)} placeholder="/Users/you/Notes/gdp-quiz.md" autoFocus /></div><p className="form-help">Use an absolute path. The included sample is <code>quiz.example.md</code>.</p></>}{error && <p className="form-error">{error}</p>}<button className="primary-button save-source" type="submit">Use this question set <ArrowRight size={16} /></button></form>
       <div className="modal-footnote"><span className="privacy-icon"><span /></span><span>{publicMode ? 'Your quiz and practice report are stored only in this browser.' : 'Only this app and its local MCP server can read the selected file.'}</span></div>
     </section></div>}
+  </div>
+}
+
+function AnswerSuccess() {
+  return <div className="answer-success" aria-hidden="true">
+    <CheckCircle2 size={17} />
+    {[15, 75, 135, 195, 255, 315].map(angle => (
+      <i key={angle} style={{ '--angle': `${angle}deg` } as React.CSSProperties} />
+    ))}
   </div>
 }
 
