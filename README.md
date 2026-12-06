@@ -4,6 +4,21 @@ A local-first quiz practice app. Questions live in a Markdown file, the browser 
 
 [Try Recall in your browser](https://recall-quiz.oleksandr-kre.workers.dev).
 
+## Public MCP
+
+Connect any client that supports Streamable HTTP MCP to `https://recall-quiz.oleksandr-kre.workers.dev/mcp`. In Codex:
+
+```sh
+codex mcp add recall-public --url https://recall-quiz.oleksandr-kre.workers.dev/mcp
+```
+
+Start a new Codex session and ask, “Quiz me one question at a time using Recall Public.” The endpoint requires no account or API key.
+
+- `get_quiz` returns questions and choices from the sample GDP quiz or from your supplied Recall Markdown.
+- `grade_answers` grades one or more answers and returns the correct choices and explanations. For a custom quiz, pass the same Markdown to both tools.
+
+Custom Markdown is sent to Cloudflare for that request. The endpoint stores no quizzes or attempts. Use the local MCP below to work with private decks or reports on disk. Browser imports and reports stay in the browser.
+
 ## Run locally
 
 Install Node.js 22.12 or later, then run:
@@ -87,7 +102,7 @@ npx wrangler login
 npm run deploy
 ```
 
-Open the `workers.dev` URL Wrangler prints. Use `npm run preview:cloudflare` to preview the static build on your machine. The deployed files come from `dist-public/`. Use the local setup above for the MCP integration and reports saved as Markdown files.
+Open the `workers.dev` URL Wrangler prints. The public MCP is available at `/mcp` on that same URL. Use `npm run preview:cloudflare` to preview the site and endpoint on your machine. The browser build comes from `dist-public/`.
 
 ## Local data location
 
