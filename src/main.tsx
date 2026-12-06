@@ -1,9 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { ArrowRight, ArrowUpRight, BookOpen, Check, CheckCircle2, ChevronDown, CircleHelp, Clock3, FileText, FolderOpen, Gauge, RotateCcw, Settings2, Sparkles, Target, X, XCircle } from 'lucide-react'
+import { ArrowRight, ArrowUpRight, BookOpen, Check, CheckCircle2, ChevronDown, CircleHelp, Clock3, FileText, FolderOpen, Gauge, Plug, RotateCcw, Settings2, Sparkles, Target, X, XCircle } from 'lucide-react'
 import sampleMarkdown from '../quiz.example.md?raw'
 import { makeReport, parseQuiz, type Answer, type Quiz } from './quiz'
 import './style.css'
+import { McpSetup } from './McpSetup'
 
 type Report = { reportPath: string; markdown: string; score?: number; total?: number; percentage?: number }
 type Status = { sourcePath: string | null; quizTitle: string | null; questionCount: number; error: string | null }
@@ -11,6 +12,14 @@ type Status = { sourcePath: string | null; quizTitle: string | null; questionCou
 const publicMode = import.meta.env.MODE === 'public'
 const publicQuizKey = 'recall.public.quiz.v1'
 const publicReportKey = 'recall.public.report.v1'
+
+type Page = 'practice' | 'reports' | 'mcp-setup'
+
+function pageFromHash(): Page {
+  if (location.hash === '#reports') return 'reports'
+  if (location.hash === '#mcp-setup') return 'mcp-setup'
+  return 'practice'
+}
 
 async function api<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, { ...init, headers: { 'Content-Type': 'application/json', ...init?.headers } })
@@ -22,7 +31,7 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
 function App() {
   const [quiz, setQuiz] = useState<Quiz | null>(null)
   const [report, setReport] = useState<Report | null>(null)
-  const [page, setPage] = useState<'practice' | 'reports'>('practice')
+  const [page, setCurrentPage] = useState<Page>(pageFromHash)
   const [step, setStep] = useState(0)
   const [selected, setSelected] = useState<string | null>(null)
   const [feedback, setFeedback] = useState<{ correct: boolean; answer: string; explanation: string } | null>(null)
@@ -54,6 +63,17 @@ function App() {
   }
 
   useEffect(() => { refresh().catch(e => setError(e.message)) }, [])
+
+  useEffect(() => {
+    const updatePage = () => setCurrentPage(pageFromHash())
+    window.addEventListener('hashchange', updatePage)
+    return () => window.removeEventListener('hashchange', updatePage)
+  }, [])
+
+  function setPage(nextPage: Page) {
+    location.hash = nextPage
+    setCurrentPage(nextPage)
+  }
 
   const question = quiz?.questions[step]
   const finished = !!quiz && step >= quiz.questions.length
@@ -129,6 +149,7 @@ function App() {
       <nav className="nav-list">
         <button className={`nav-item ${page === 'practice' ? 'active' : ''}`} onClick={() => setPage('practice')}><BookOpen size={17} /><span>Practice</span><span className="nav-pip" /></button>
         <button className={`nav-item ${page === 'reports' ? 'active' : ''}`} onClick={() => setPage('reports')}><Gauge size={17} /><span>Reports</span></button>
+        <button className={`nav-item ${page === 'mcp-setup' ? 'active' : ''}`} onClick={() => setPage('mcp-setup')} aria-label="MCP setup" aria-current={page === 'mcp-setup' ? 'page' : undefined} title="MCP setup"><Plug size={17} /><span>MCP setup</span></button>
       </nav>
       <div className="rail-bottom">
         <div className="privacy-note"><span className="privacy-icon"><span /></span><span>Local by design<br /><small>Your notes stay on this device</small></span></div>
@@ -139,7 +160,7 @@ function App() {
 
     <main className="main-area">
       <header className="topbar">
-        <div className="breadcrumbs"><span>My workspace</span><span className="crumb-slash">/</span><strong>{page === 'practice' ? 'Practice room' : 'Session reports'}</strong></div>
+        <div className="breadcrumbs"><span>My workspace</span><span className="crumb-slash">/</span><strong>{page === 'practice' ? 'Practice room' : page === 'reports' ? 'Session reports' : 'MCP setup'}</strong></div>
         <div className="topbar-right"><span className="local-badge"><span className="live-dot" /> {publicMode ? 'PRIVATE TO THIS BROWSER' : 'LOCAL SESSION'}</span><button className="icon-button" title="Quiz settings" onClick={() => setSettingsOpen(true)}><Settings2 size={18} /></button></div>
       </header>
 
@@ -182,7 +203,7 @@ function App() {
           </aside>
         </div>
         <footer className="page-footer"><span>Made for the moments between class and confident.</span><button onClick={() => setSettingsOpen(true)}><FolderOpen size={14} /> Manage question source</button></footer>
-      </div> : <div className="content-wrap report-page">
+      </div> : page === 'mcp-setup' ? <McpSetup /> : <div className="content-wrap report-page">
         <div className="eyebrow"><span className="eyebrow-line" /> YOUR PROGRESS</div><h1>Session reports<span>.</span></h1><p className="welcome-copy">A clear record of what’s clicking and what to revisit.</p>
         {report ? <ReportView report={report} onPractice={() => setPage('practice')} /> : <div className="empty-report"><div className="empty-report-icon"><FileText size={24} /></div><h2>No reports yet</h2><p>Complete a practice round and your results will show up here as a Markdown report.</p><button className="primary-button" onClick={() => setPage('practice')}>Start practicing <ArrowRight size={16} /></button></div>}
         <footer className="page-footer"><span>{publicMode ? 'Your reports stay in this browser.' : 'Reports are saved locally as Markdown files.'}</span><button onClick={() => setSettingsOpen(true)}><FolderOpen size={14} /> Manage question source</button></footer>

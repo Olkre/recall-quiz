@@ -1,0 +1,52 @@
+.mcp-setup {
+  padding-bottom: 32px;
+}
+
+.mcp-panel {
+  margin-top: 16px;
+  padding: clamp(14px, 3vw, 24px);
+  border: 1px solid #e6eae3;
+  border-radius: 12px;
+  background: var(--surface);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.mcp-panel h2 {
+  margin: 0;
+  font: 700 18px var(--display);
+}
+
+.mcp-panel ol {
+  margin: 12px 0 0;
+  padding-left: 1.4em;
+}
+
+.mcp-panel li + li {
+  margin-top: 8px;
+}
+
+.mcp-panel a {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--green);
+}
+
+.mcp-command {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  margin: 8px 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #f4f7f4;
+}
+
+.mcp-command code {
+  flex: 1 1 240px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font: 500 12px/1.6 var(--mono);
+}
