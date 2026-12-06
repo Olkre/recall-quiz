@@ -6,6 +6,8 @@ A local-first quiz practice app. Questions live in a Markdown file, the browser 
 
 ## Public MCP
 
+See the [public MCP setup guide](docs/public-mcp-setup.md) for other clients, custom decks, and troubleshooting.
+
 Connect any client that supports Streamable HTTP MCP to `https://recall-quiz.oleksandr-kre.workers.dev/mcp`. In Codex:
 
 ```sh
